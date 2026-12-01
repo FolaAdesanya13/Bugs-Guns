@@ -3,7 +3,7 @@ using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
 
 [RequireComponent(typeof(CharacterController))]
-public class PlayerController : MonoBehaviour
+public class PlayerMovement : MonoBehaviour
 {
     private CharacterController cc;
     private float speed = 10f;
@@ -30,8 +30,6 @@ public class PlayerController : MonoBehaviour
         Vector2 scaledInput = lookInput * sensitivity * Time.deltaTime;
 
         yRotation += scaledInput.x;
-        // Normalize rotation to prevent large numbers but allow infinite rotation
-        yRotation = yRotation % 360f;
         transform.rotation = Quaternion.Euler(0f, yRotation, 0f);
     }
 
