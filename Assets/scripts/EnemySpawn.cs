@@ -1,9 +1,6 @@
 using System.Collections.Generic;
 using UnityEngine;
 
-//TO-DO: ALSO SEE WHY ENEMIES KEEP PHASING THROUGH THE CORES EVEN THOUGH THEY HAVE COLLIDERS
-//ALSO FOR THE FIRST TO DO JUST MAKE ALL ENEMIES INACTIVE AND SET VISIBLE TO FALSE
-//SLOWLY MAKE THEM ACTIVE AFTER PLAYER EVENT
 public class EnemySpawn : MonoBehaviour
 {
     [SerializeField] private Transform player;

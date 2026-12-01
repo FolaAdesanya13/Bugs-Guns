@@ -1,5 +1,6 @@
 using UnityEngine;
 
+/*will change later, just wanted a base to see ideation*/
 public class Projectile : MonoBehaviour
 {
     private Vector3 startPosition;
@@ -21,10 +22,8 @@ public class Projectile : MonoBehaviour
 
     void FixedUpdate()
     {
-        // Move projectile forward
         transform.Translate(Vector3.forward * speed * Time.fixedDeltaTime);
 
-        // Check if projectile has traveled beyond max range
         float distanceTraveled = Vector3.Distance(startPosition, transform.position);
         if (distanceTraveled >= maxRange)
         {
@@ -43,11 +42,9 @@ public class Projectile : MonoBehaviour
 
     void OnTriggerEnter(Collider collision)
     {
-        // Handle collision with enemies here if needed
-        // For now, just destroy on impact
+
         if (collision.CompareTag("Enemy"))
         {
-            // Add enemy damage logic here
             Destroy(gameObject);
         }
     }
