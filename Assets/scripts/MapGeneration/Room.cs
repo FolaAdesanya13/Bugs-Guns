@@ -2,6 +2,9 @@ using UnityEngine;
 
 public class Room : MonoBehaviour {
     [SerializeField] private Door[] doors;
+    [SerializeField] private Transform playerSpawnPoint;
+
+    public Transform PlayerSpawnPoint => playerSpawnPoint;
 
     public RoomData data { get; private set; }
 

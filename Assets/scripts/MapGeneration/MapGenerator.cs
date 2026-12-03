@@ -11,6 +11,8 @@ public class MapGenerator : MonoBehaviour {
 
     [SerializeField] private float roomSpacing = 50f;
 
+    [SerializeField] private CharacterController player;
+
     private List<Room> physicalRooms = new List<Room>();
 
     private List<RoomData> rooms = new List<RoomData>();
@@ -157,5 +159,22 @@ public class MapGenerator : MonoBehaviour {
         }
         // Connect teleport doors
         ConnectRooms(physicalRooms);
+        // Spawn player
+        SpawnPlayer();
+    }
+
+    private void SpawnPlayer() {
+        if(player == null) return;
+
+        Transform spawn = physicalRooms[0].PlayerSpawnPoint;
+
+        if(spawn == null) {
+            Debug.LogError("Missing player spawn point");
+            return;
+        }
+
+        player.enabled = false;
+        player.transform.position = spawn.position;
+        player.enabled = true;
     }
 }
