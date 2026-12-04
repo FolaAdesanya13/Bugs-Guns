@@ -1,85 +1,275 @@
+
 using System.Collections.Generic;
 using UnityEngine;
 
 public class MapGenerator : MonoBehaviour {
     [SerializeField] private int level = 1;
+
     [Header("Room Prefabs")]
-    //The master bedroom
     [SerializeField] private Room startRoomPrefab;
     [SerializeField] private Room exitRoomPrefab;
     [SerializeField] private Room[] combatRoomPrefabs;
 
     [SerializeField] private float roomSpacing = 50f;
-
     [SerializeField] private CharacterController player;
 
-    private List<Room> physicalRooms = new List<Room>();
+    public int CurrentLevel => level;
 
+    private List<Room> physicalRooms = new List<Room>();
     private List<RoomData> rooms = new List<RoomData>();
+
+    private static readonly Vector2Int[] directions = {
+        Vector2Int.up,
+        Vector2Int.down,
+        Vector2Int.right,
+        Vector2Int.left
+    };
 
     void Start() {
         BuildLevel(level);
     }
 
-    public void GenerateLevel(int level) {
-        rooms.Clear();
+    // -------------------------
+    // Map Generation
+    // -------------------------
 
+    public void GenerateLevel(int level) {
         level = Mathf.Clamp(level, 1, 5);
         int roomCount = 3 + level;
 
-        // Create starting room
-        rooms.Add(new RoomData(0, 0, "Start"));
+        // Randomly decide whether to attempt a cycle
+        bool wantCycle = level > 1 && Random.value < 0.6f;
 
-        // Generate remaining rooms
-        for(int i = 1; i < roomCount; i++) {
-            List<RoomData> availableRooms = new List<RoomData>();
+        int maxAttempts = wantCycle ? 20 : 1;
 
-            foreach(RoomData room in rooms) {
-                if(room.id == 0 && room.connections.Count >= 1) {
+        for(int attempt = 0; attempt < maxAttempts; attempt++) {
+            rooms.Clear();
+
+            List<Vector2Int> path = new List<Vector2Int>();
+            path.Add(Vector2Int.zero);
+
+            // Generate a connected grid path
+            if(!GeneratePath(path, roomCount)) {
+                continue;
+            }
+
+            // Create room data
+            for(int i = 0; i < roomCount; i++) {
+                string type = "Combat";
+
+                if(i == 0) {
+                    type = "Start";
+                }
+                else if(i == roomCount - 1) {
+                    type = "Exit";
+                }
+
+                rooms.Add(new RoomData(
+                    i, i, type, path[i]
+                ));
+            }
+
+            // Connect the main path
+            for(int i = 0; i < roomCount - 1; i++) {
+                AddConnection(i, i + 1);
+            }
+
+            // Attempt to create additional routes
+            int addedConnections = 0;
+
+            if(wantCycle) {
+                addedConnections = AddExtraConnections(level);
+            }
+
+            UpdateDepths();
+
+            if(!wantCycle || addedConnections > 0) {
+                break;
+            }
+        }
+    }
+
+    // Generate a randomized path without overlapping rooms
+    private bool GeneratePath(
+        List<Vector2Int> path, int roomCount
+    ) {
+        if(path.Count == roomCount) {
+            return true;
+        }
+
+        Vector2Int current = path[path.Count - 1];
+
+        int start = Random.Range(0, directions.Length);
+
+        for(int i = 0; i < directions.Length; i++) {
+            int index = (start + i) % directions.Length;
+
+            Vector2Int next = current + directions[index];
+
+            // Cannot place two rooms in the same cell
+            if(path.Contains(next)) continue;
+
+            path.Add(next);
+
+            if(GeneratePath(path, roomCount)) {
+                return true;
+            }
+
+            // Backtrack if the path gets stuck
+            path.RemoveAt(path.Count - 1);
+        }
+
+        return false;
+    }
+
+    private void AddConnection(int first, int second) {
+        rooms[first].connections.Add(second);
+        rooms[second].connections.Add(first);
+    }
+
+    private void RemoveConnection(int first, int second) {
+        rooms[first].connections.Remove(second);
+        rooms[second].connections.Remove(first);
+    }
+
+    private int GetDoorLimit(RoomData room) {
+        switch(room.type) {
+            case "Start":
+                return 3;
+
+            case "Exit":
+                return 1;
+
+            default:
+                return 4;
+        }
+    }
+
+    // Create additional connections between adjacent rooms
+    private int AddExtraConnections(int level) {
+        List<Vector2Int> candidates = new List<Vector2Int>();
+
+        for(int i = 0; i < rooms.Count; i++) {
+            for(int j = i + 1; j < rooms.Count; j++) {
+                RoomData first = rooms[i];
+                RoomData second = rooms[j];
+
+                // Exit must only have one door
+                if(first.type == "Exit" ||
+                   second.type == "Exit") {
                     continue;
                 }
-                if(room.connections.Count < 4) {
-                    availableRooms.Add(room);
+
+                // Skip existing connections
+                if(first.connections.Contains(j)) {
+                    continue;
+                }
+
+                Vector2Int difference =
+                    first.gridPosition - second.gridPosition;
+
+                int distance =
+                    Mathf.Abs(difference.x) +
+                    Mathf.Abs(difference.y);
+
+                // Only connect adjacent grid cells
+                if(distance == 1) {
+                    candidates.Add(new Vector2Int(i, j));
                 }
             }
-
-            int index = Random.Range(0, availableRooms.Count);
-            RoomData parent = availableRooms[index];
-
-            RoomData newRoom = new RoomData(
-                i, parent.depth + 1, "Combat"
-            );
-
-            // Create bidirectional connection
-            parent.connections.Add(newRoom.id);
-            newRoom.connections.Add(parent.id);
-
-            rooms.Add(newRoom);
         }
 
-        // Make the furthest room the exit
-        RoomData exitRoom = rooms[0];
+        int target = Random.Range(1, level + 1);
+        int added = 0;
 
+        while(added < target && candidates.Count > 0) {
+            int index = Random.Range(0, candidates.Count);
+
+            Vector2Int pair = candidates[index];
+            candidates.RemoveAt(index);
+
+            RoomData first = rooms[pair.x];
+            RoomData second = rooms[pair.y];
+
+            if(first.connections.Count >= GetDoorLimit(first) ||
+               second.connections.Count >= GetDoorLimit(second)) {
+                continue;
+            }
+
+            AddConnection(first.id, second.id);
+
+            // Ensure exit remains among the furthest rooms
+            if(!UpdateDepths()) {
+                RemoveConnection(first.id, second.id);
+                continue;
+            }
+
+            added++;
+        }
+
+        UpdateDepths();
+
+        return added;
+    }
+
+    // Calculate shortest distances using BFS
+    private bool UpdateDepths() {
         foreach(RoomData room in rooms) {
-            if(room.depth > exitRoom.depth) {
-                exitRoom = room;
+            room.depth = -1;
+        }
+
+        Queue<int> queue = new Queue<int>();
+
+        rooms[0].depth = 0;
+        queue.Enqueue(0);
+
+        while(queue.Count > 0) {
+            RoomData current = rooms[queue.Dequeue()];
+
+            foreach(int id in current.connections) {
+                if(rooms[id].depth != -1) continue;
+
+                rooms[id].depth = current.depth + 1;
+                queue.Enqueue(id);
             }
         }
 
-        exitRoom.type = "Exit";
-    }
+        int exitDepth = rooms[rooms.Count - 1].depth;
 
-    public void PrintMap() {
         foreach(RoomData room in rooms) {
-            Debug.Log(
-                "Room " + room.id +
-                " [" + room.type + "] -> " +
-                string.Join(", ", room.connections)
-            );
+            if(room.depth > exitDepth) {
+                return false;
+            }
         }
+
+        return true;
     }
 
-    private void ConnectRooms(List<Room> physicalRooms) {
+    // -------------------------
+    // Door Connections
+    // -------------------------
+
+    private string GetDoorName(Vector2Int direction) {
+        if(direction == Vector2Int.up) {
+            return "NorthDoor";
+        }
+
+        if(direction == Vector2Int.down) {
+            return "SouthDoor";
+        }
+
+        if(direction == Vector2Int.right) {
+            return "EastDoor";
+        }
+
+        if(direction == Vector2Int.left) {
+            return "WestDoor";
+        }
+
+        return null;
+    }
+
+    private bool ConnectRooms(List<Room> physicalRooms) {
         foreach(RoomData room in rooms) {
             foreach(int neighborId in room.connections) {
                 // Only process each connection once
@@ -87,23 +277,42 @@ public class MapGenerator : MonoBehaviour {
 
                 RoomData neighbor = rooms[neighborId];
 
-                int doorIndex =
-                    room.connections.IndexOf(neighborId);
+                Vector2Int direction =
+                    neighbor.gridPosition - room.gridPosition;
 
-                int neighborDoorIndex =
-                    neighbor.connections.IndexOf(room.id);
+                string firstDoorName = GetDoorName(direction);
+                string secondDoorName = GetDoorName(-direction);
 
                 Door first = physicalRooms[room.id]
-                    .GetDoor(doorIndex);
+                    .GetDoor(firstDoorName);
 
                 Door second = physicalRooms[neighborId]
-                    .GetDoor(neighborDoorIndex);
+                    .GetDoor(secondDoorName);
+
+                if(first == null || second == null) {
+                    Debug.LogError(
+                        $"Missing door between Room {room.id} " +
+                        $"and Room {neighborId}"
+                    );
+
+                    return false;
+                }
 
                 first.ConnectTo(second);
                 second.ConnectTo(first);
+
+                first.gameObject.SetActive(true);
+                second.gameObject.SetActive(true);
             }
         }
+
+        return true;
     }
+
+    // -------------------------
+    // Physical Room Generation
+    // -------------------------
+
     private Room GetRoomPrefab(string type) {
         switch(type) {
             case "Start":
@@ -113,18 +322,37 @@ public class MapGenerator : MonoBehaviour {
                 return exitRoomPrefab;
 
             default:
-                int index = Random.Range(0, combatRoomPrefabs.Length);
+                int index = Random.Range(
+                    0, combatRoomPrefabs.Length
+                );
+
                 return combatRoomPrefabs[index];
         }
     }
+
     public void BuildLevel(int level) {
-        GenerateLevel(level);
-        PrintMap();
+        this.level = Mathf.Clamp(level, 1, 5);
 
         if(startRoomPrefab == null ||
-        exitRoomPrefab == null ||
-        combatRoomPrefabs == null ||
-        combatRoomPrefabs.Length == 0) {
+           exitRoomPrefab == null ||
+           combatRoomPrefabs == null ||
+           combatRoomPrefabs.Length == 0) {
+            Debug.LogError("Missing room prefabs");
+            return;
+        }
+
+        foreach(Room prefab in combatRoomPrefabs) {
+            if(prefab == null) {
+                Debug.LogError("Missing combat room prefab");
+                return;
+            }
+        }
+
+        GenerateLevel(this.level);
+        PrintMap();
+
+        if(rooms.Count == 0) {
+            Debug.LogError("Map generation failed");
             return;
         }
 
@@ -132,7 +360,7 @@ public class MapGenerator : MonoBehaviour {
     }
 
     private void SpawnRooms() {
-        // Remove rooms from the previous level
+        // Remove previous rooms
         foreach(Room room in physicalRooms) {
             room.gameObject.SetActive(false);
             Destroy(room.gameObject);
@@ -140,7 +368,7 @@ public class MapGenerator : MonoBehaviour {
 
         physicalRooms.Clear();
 
-        // Instantiate each generated room
+        // Instantiate generated rooms
         foreach(RoomData data in rooms) {
             Room prefab = GetRoomPrefab(data.type);
 
@@ -149,17 +377,22 @@ public class MapGenerator : MonoBehaviour {
             );
 
             Room room = Instantiate(
-                prefab, position, Quaternion.identity, transform
+                prefab, position,
+                Quaternion.identity, transform
             );
 
             room.name = data.type + "_" + data.id;
+
             room.Initialize(data);
+            room.gameObject.SetActive(true);
 
             physicalRooms.Add(room);
         }
-        // Connect teleport doors
-        ConnectRooms(physicalRooms);
-        // Spawn player
+
+        if(!ConnectRooms(physicalRooms)) {
+            return;
+        }
+
         SpawnPlayer();
     }
 
@@ -176,5 +409,20 @@ public class MapGenerator : MonoBehaviour {
         player.enabled = false;
         player.transform.position = spawn.position;
         player.enabled = true;
+    }
+
+    // -------------------------
+    // Debugging
+    // -------------------------
+
+    public void PrintMap() {
+        foreach(RoomData room in rooms) {
+            Debug.Log(
+                $"Room {room.id} [{room.type}] " +
+                $"at {room.gridPosition} " +
+                $"Depth: {room.depth} -> " +
+                string.Join(", ", room.connections)
+            );
+        }
     }
 }

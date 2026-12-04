@@ -1,3 +1,4 @@
+
 using UnityEngine;
 
 public class Room : MonoBehaviour {
@@ -11,14 +12,19 @@ public class Room : MonoBehaviour {
     public void Initialize(RoomData roomData) {
         data = roomData;
 
-        for(int i = 0; i < doors.Length; i++) {
-            doors[i].gameObject.SetActive(
-                i < data.connections.Count
-            );
+        // Disable all doors initially
+        foreach(Door door in doors) {
+            door.gameObject.SetActive(false);
         }
     }
 
-    public Door GetDoor(int index) {
-        return doors[index];
+    public Door GetDoor(string doorName) {
+        foreach(Door door in doors) {
+            if(door.name == doorName) {
+                return door;
+            }
+        }
+
+        return null;
     }
 }
