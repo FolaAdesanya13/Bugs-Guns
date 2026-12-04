@@ -40,7 +40,7 @@ public class PlayerMovement : MonoBehaviour
         Vector3 movementDirection = Vector3.zero;
         movementDirection.x = moveInput.x;
         movementDirection.z = moveInput.y;
-        playerVelocity = transform.TransformDirection(movementDirection.normalized) * speed;
+        playerVelocity = movementDirection.normalized * speed;
         cc.Move(playerVelocity * Time.deltaTime);
     }
 }
