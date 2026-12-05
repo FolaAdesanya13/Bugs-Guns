@@ -213,6 +213,7 @@ public class MapGenerator : MonoBehaviour {
     }
 
     // Calculate shortest distances using BFS
+    
     private bool UpdateDepths() {
         foreach(RoomData room in rooms) {
             room.depth = -1;
@@ -236,14 +237,23 @@ public class MapGenerator : MonoBehaviour {
 
         int exitDepth = rooms[rooms.Count - 1].depth;
 
+        // Require at least two combat rooms before the exit
+        if(exitDepth < 3) {
+            return false;
+        }
+
+        // Exit must be strictly further than every other room
         foreach(RoomData room in rooms) {
-            if(room.depth > exitDepth) {
+            if(room.type == "Exit") continue;
+
+            if(room.depth == -1 || room.depth >= exitDepth) {
                 return false;
             }
         }
 
         return true;
     }
+
 
     // -------------------------
     // Door Connections
@@ -396,8 +406,12 @@ public class MapGenerator : MonoBehaviour {
         SpawnPlayer();
     }
 
+
     private void SpawnPlayer() {
-        if(player == null) return;
+        if(player == null) {
+            Debug.LogError("Missing player reference");
+            return;
+        }
 
         Transform spawn = physicalRooms[0].PlayerSpawnPoint;
 
@@ -409,7 +423,14 @@ public class MapGenerator : MonoBehaviour {
         player.enabled = false;
         player.transform.position = spawn.position;
         player.enabled = true;
+
+        Debug.Log(
+            $"[Spawn] Level {level} | " +
+            $"Room: {physicalRooms[0].name} | " +
+            $"Position: {player.transform.position}"
+        );
     }
+
 
     // -------------------------
     // Debugging
