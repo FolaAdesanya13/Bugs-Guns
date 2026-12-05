@@ -873,6 +873,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::PlayerController
   look: {fileID: 2713413474352582222, guid: 6af6a9b286159b34d803fce65a06a4a8, type: 3}
+  gunControls: {fileID: 1594378725}
 --- !u!143 &1594378728
 CharacterController:
   m_ObjectHideFlags: 0
@@ -1031,7 +1032,7 @@ MonoBehaviour:
   combatRoomPrefabs:
   - {fileID: 7282944050060468416, guid: c692c09124e974de38292ac30ef17108, type: 3}
   roomSpacing: 50
-  player: {fileID: 0}
+  player: {fileID: 1594378728}
 --- !u!4 &1900704898
 Transform:
   m_ObjectHideFlags: 0
