@@ -43,5 +43,11 @@ public class Door : MonoBehaviour {
             destination.entryPoint.position;
 
         player.enabled = true;
+        MapGenerator mapGenerator =
+            GetComponentInParent<MapGenerator>();
+
+        if(mapGenerator != null && targetRoom != null) {
+            mapGenerator.EnterRoom(targetRoom.data.id);
+        }
     }
 }

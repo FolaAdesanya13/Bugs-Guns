@@ -13,10 +13,13 @@ public class MapGenerator : MonoBehaviour {
     [SerializeField] private float roomSpacing = 50f;
     [SerializeField] private CharacterController player;
 
+    [SerializeField] private Minimap minimap;
+
     public int CurrentLevel => level;
 
     private List<Room> physicalRooms = new List<Room>();
     private List<RoomData> rooms = new List<RoomData>();
+    public IReadOnlyList<RoomData> Rooms => rooms;
 
     private static readonly Vector2Int[] directions = {
         Vector2Int.up,
@@ -404,6 +407,13 @@ public class MapGenerator : MonoBehaviour {
         }
 
         SpawnPlayer();
+
+        if(minimap != null) {
+            minimap.BuildMap(Rooms);
+        }
+        else {
+            Debug.LogWarning("Missing minimap reference");
+        }
     }
 
 
@@ -429,6 +439,12 @@ public class MapGenerator : MonoBehaviour {
             $"Room: {physicalRooms[0].name} | " +
             $"Position: {player.transform.position}"
         );
+    }
+
+    public void EnterRoom(int roomId) {
+        if(minimap != null) {
+            minimap.EnterRoom(roomId);
+        }
     }
 
 
