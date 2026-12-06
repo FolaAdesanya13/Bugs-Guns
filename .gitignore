@@ -10,3 +10,7 @@
 *.sln
 *.slnx
 *.user
+
+# Third-party furniture assets
+/Assets/Furniture Mega Pack/
+/Assets/Furniture Mega Pack.meta
