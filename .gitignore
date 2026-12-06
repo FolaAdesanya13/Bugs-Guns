@@ -10,3 +10,9 @@
 *.sln
 *.slnx
 *.user
+
+# Third-party asset packs
+/Assets/VNB - Home Set/
+/Assets/VNB - Home Set.meta
+/Assets/Floreswa/
+/Assets/Floreswa.meta
