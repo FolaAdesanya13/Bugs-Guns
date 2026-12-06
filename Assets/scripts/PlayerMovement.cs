@@ -102,6 +102,12 @@ public class PlayerMovement : MonoBehaviour {
 
         Rotation();
     }
+    
+    private void LateUpdate() {
+        Vector3 position = transform.position;
+        position.y = 1f;
+        transform.position = position;
+    }
 }
 
 
