@@ -5,40 +5,68 @@ public class GunControls : MonoBehaviour
 {
     private bool isShooting;
     [SerializeField] private GameObject gun;
-    private float range = 100f;
+    [SerializeField] private PlayerStats playerStats;
     [SerializeField] private GameObject impactEffect;
-    float damage = 5f;
+    private float nextShotTime;
 
-    public Vector3 GunPosition => gun.transform.position;
-    public Vector3 GunDirection => gun.transform.forward;
+    public Vector3 GunPosition => gun != null ? gun.transform.position : transform.position;
+    public Vector3 GunDirection => gun != null ? gun.transform.forward : transform.forward;
 
-    public bool GetHit(out RaycastHit hit) {
+    public bool GetHit(out RaycastHit hit)
+    {
         return Physics.Raycast(
             GunPosition,
             GunDirection,
             out hit,
-            range,
+            GetStat(StatType.Range, 100f),
             Physics.DefaultRaycastLayers,
             QueryTriggerInteraction.Ignore
         );
     }
 
-    public Vector3 GetAimPoint() {
-        if(GetHit(out RaycastHit hit)) {
+    public Vector3 GetAimPoint()
+    {
+        if (GetHit(out RaycastHit hit))
+        {
             return hit.point;
         }
 
-        return GunPosition + GunDirection * range;
+        return GunPosition + GunDirection * GetStat(StatType.Range, 100f);
     }
 
-    void Start()
+    private void Awake()
     {
-        isShooting = false;
+        if (playerStats == null)
+        {
+            playerStats = GetComponentInParent<PlayerStats>();
+        }
+
+        if (playerStats == null)
+        {
+            Debug.LogError("GunControls requires a PlayerStats component on the player or a parent.", this);
+        }
+
+        if (gun == null)
+        {
+            Debug.LogError("Assign the gun transform in GunControls.", this);
+        }
     }
 
-    void Update()
+    private void Update()
     {
-        if (isShooting) ShootLogic();
+        if (!isShooting || Time.timeScale <= 0f || Time.time < nextShotTime)
+        {
+            return;
+        }
+
+        float fireRate = GetStat(StatType.FireRate, 8f);
+        if (fireRate <= 0f)
+        {
+            return;
+        }
+
+        nextShotTime = Time.time + 1f / fireRate;
+        ShootOnce();
     }
 
     public void Shoot(InputAction.CallbackContext input)
@@ -53,21 +81,28 @@ public class GunControls : MonoBehaviour
         }
     }
 
-    void ShootLogic()
+    private void ShootOnce()
     {
-        RaycastHit hit;
-        GameObject impact = null;
-        // Physics.Raycast(gun.transform.position, gun.transform.forward, out hit, range)
-        if (GetHit(out hit))
+        if (!GetHit(out RaycastHit hit))
         {
-            if (impactEffect != null)
-            {
-                EnemyHealth target = hit.transform.GetComponent<EnemyHealth>();
-                if (target != null) target.TakeDamage(damage);
-
-                impact = Instantiate(impactEffect, hit.point, Quaternion.LookRotation(hit.normal));
-                Destroy(impact, 0.4f);
-            }
+            return;
         }
+
+        EnemyHealth target = hit.collider.GetComponentInParent<EnemyHealth>();
+        if (target != null)
+        {
+            target.TakeDamage(GetStat(StatType.Damage, 5f));
+        }
+
+        if (impactEffect != null)
+        {
+            GameObject impact = Instantiate(impactEffect, hit.point, Quaternion.LookRotation(hit.normal));
+            Destroy(impact, 0.4f);
+        }
+    }
+
+    private float GetStat(StatType stat, float fallback)
+    {
+        return playerStats != null ? playerStats.GetStat(stat) : fallback;
     }
 }
