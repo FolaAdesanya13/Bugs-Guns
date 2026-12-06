@@ -4,7 +4,7 @@ using UnityEngine.AI;
 
 public class EnemyFollow : MonoBehaviour
 {
-    [SerializeField] private Transform player;
+    private GameObject player;
     private NavMeshAgent agent;
     void Start()
     {
@@ -15,10 +15,18 @@ public class EnemyFollow : MonoBehaviour
             enabled = false;
             return;
         }
+
+        player = GameObject.FindGameObjectWithTag("Player");
+        if (player == null)
+        {
+            Debug.LogError("No active GameObject tagged Player was found.", this);
+            enabled = false;
+            return;
+        }
     }
 
     void Update()
     {
-        agent.SetDestination(player.position);
+        agent.SetDestination(player.transform.position);
     }
 }

@@ -2,9 +2,10 @@ using UnityEngine;
 using UnityEngine.InputSystem;
 
 [RequireComponent(typeof(CharacterController))]
+[RequireComponent(typeof(PlayerStats))]
 public class PlayerMovement : MonoBehaviour {
     private CharacterController cc;
-    private float speed = 10f;
+    private PlayerStats playerStats;
     private Vector2 moveInput;
 
     private float gamepadSens = 150f;
@@ -18,8 +19,13 @@ public class PlayerMovement : MonoBehaviour {
 
     void Start() {
         cc = GetComponent<CharacterController>();
+        playerStats = GetComponent<PlayerStats>();
         mainCamera = Camera.main;
         yRotation = transform.eulerAngles.y;
+
+        if(playerStats == null) {
+            Debug.LogError("PlayerMovement requires a PlayerStats component.", this);
+        }
     }
 
     public void OnMove(InputAction.CallbackContext input) {
@@ -87,8 +93,10 @@ public class PlayerMovement : MonoBehaviour {
             moveInput.x, 0f, moveInput.y
         );
 
-        Vector3 playerVelocity =
-            movementDirection.normalized * speed;
+        float speed = playerStats != null
+            ? playerStats.GetStat(StatType.MoveSpeed)
+            : 10f;
+        Vector3 playerVelocity = movementDirection.normalized * speed;
 
         cc.Move(playerVelocity * Time.deltaTime);
 

@@ -1,0 +1,146 @@
+using System.Collections;
+using System.Collections.Generic;
+using UnityEngine;
+
+public class WaveManager : MonoBehaviour
+{
+    [SerializeField] private EnemySpawn enemySpawner;
+    [SerializeField] private WaveHUD waveHUD;
+    [SerializeField, Min(1)] private int firstWaveEnemyCount = 5;
+    [SerializeField, Min(0)] private int additionalEnemiesPerWave = 2;
+    [SerializeField, Min(0f)] private float spawnInterval = 0.5f;
+    [SerializeField, Min(0f)] private float intermissionDuration = 3f;
+
+    private readonly HashSet<EnemyHealth> aliveEnemies = new();
+    private int remainingToSpawn;
+
+    public int CurrentWave { get; private set; }
+    public WaveState State { get; private set; } = WaveState.Starting;
+
+    private void Awake()
+    {
+        if (enemySpawner == null)
+        {
+            enemySpawner = GetComponent<EnemySpawn>();
+        }
+
+        if (enemySpawner == null)
+        {
+            Debug.LogError("Assign an EnemySpawn component to WaveManager.", this);
+            enabled = false;
+            return;
+        }
+
+        if (waveHUD == null)
+        {
+            Debug.LogWarning("Assign a WaveHUD component to WaveManager.", this);
+        }
+    }
+
+    private void OnEnable()
+    {
+        if (enemySpawner != null)
+        {
+            enemySpawner.EnemySpawned += OnEnemySpawned;
+        }
+    }
+
+    private void Start()
+    {
+        UpdateHUD();
+        BeginNextWave();
+    }
+
+    private void OnDestroy()
+    {
+        if (enemySpawner != null)
+        {
+            enemySpawner.EnemySpawned -= OnEnemySpawned;
+        }
+
+        foreach (EnemyHealth enemy in aliveEnemies)
+        {
+            if (enemy != null)
+            {
+                enemy.Died -= OnEnemyDied;
+            }
+        }
+    }
+
+    private void BeginNextWave()
+    {
+        CurrentWave++;
+        remainingToSpawn = Mathf.Max(1, firstWaveEnemyCount + (CurrentWave - 1) * additionalEnemiesPerWave);
+        State = WaveState.Spawning;
+        UpdateHUD();
+
+        if (!enemySpawner.SpawnEnemies(remainingToSpawn, spawnInterval))
+        {
+            remainingToSpawn = 0;
+            State = WaveState.Starting;
+            UpdateHUD();
+            enabled = false;
+        }
+    }
+
+    private void OnEnemySpawned(EnemyHealth enemy)
+    {
+        if (enemy == null)
+        {
+            return;
+        }
+
+        if (remainingToSpawn > 0)
+        {
+            remainingToSpawn--;
+        }
+
+        if (aliveEnemies.Add(enemy))
+        {
+            enemy.Died += OnEnemyDied;
+        }
+
+        if (remainingToSpawn == 0)
+        {
+            State = WaveState.WaitingForEnemies;
+        }
+
+        UpdateHUD();
+    }
+
+    private void OnEnemyDied(EnemyHealth enemy)
+    {
+        if (enemy != null && aliveEnemies.Remove(enemy))
+        {
+            enemy.Died -= OnEnemyDied;
+            UpdateHUD();
+            TryCompleteWave();
+        }
+    }
+
+    private void TryCompleteWave()
+    {
+        if (State == WaveState.Intermission || remainingToSpawn > 0 || aliveEnemies.Count > 0)
+        {
+            return;
+        }
+
+        State = WaveState.Intermission;
+        UpdateHUD();
+        StartCoroutine(BeginNextWaveAfterDelay());
+    }
+
+    private IEnumerator BeginNextWaveAfterDelay()
+    {
+        yield return new WaitForSeconds(intermissionDuration);
+        BeginNextWave();
+    }
+
+    private void UpdateHUD()
+    {
+        if (waveHUD != null)
+        {
+            waveHUD.UpdateWaveInfo(CurrentWave, remainingToSpawn + aliveEnemies.Count, State);
+        }
+    }
+}

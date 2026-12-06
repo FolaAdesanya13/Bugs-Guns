@@ -3,50 +3,45 @@ using UnityEngine;
 
 public class EnemyHealth : MonoBehaviour
 {
-    [SerializeField] private GameObject enemy;
-    private float health = 50f;
-    private const float initialHealth = 50f;
-    private bool isDead = false;
-    private int timesDied = 0;
+    [SerializeField] private float maxHealth = 50f;
     [SerializeField] private GameObject explosionEffect;
-    public void TakeDamage(float amt)
+
+    private float health;
+    private bool isDead;
+
+    public event Action<EnemyHealth> Died;
+    public bool IsDead() => isDead;
+
+    private void Awake()
     {
-        health -= amt;
-        if (health <= 0)
-        {
-            if (explosionEffect != null)
-            {
-                Instantiate(explosionEffect, transform.position, Quaternion.identity);
-            }
-            isDead = true;
-        }
-        else
-        {
-            isDead = false;
-        }
+        health = maxHealth;
     }
 
-    public bool IsDead()
+    public void TakeDamage(float amt)
     {
-        return isDead;
+        if (isDead || amt <= 0f)
+        {
+            return;
+        }
+
+        health = Mathf.Max(0f, health - amt);
+        if (health > 0f)
+        {
+            return;
+        }
+
+        isDead = true;
+        if (explosionEffect != null)
+        {
+            Instantiate(explosionEffect, transform.position, Quaternion.identity);
+        }
+
+        Died?.Invoke(this);
     }
 
     public void Respawned()
     {
-        health = initialHealth;
+        health = maxHealth;
         isDead = false;
-        timesDied++;
     }
-    private void DeadFR()
-    {
-        if (timesDied >= 10 && enemy != null)
-        {
-            Destroy(enemy);
-        }
-    }
-    private void FixedUpdate()
-    {
-        DeadFR();
-    }
-
 }
