@@ -6,6 +6,7 @@ public class GunControls : MonoBehaviour
     private bool isShooting;
     [SerializeField] private GameObject gun;
     [SerializeField] private PlayerStats playerStats;
+    [SerializeField] private PlayerHitEffects hitEffects;
     [SerializeField] private GameObject impactEffect;
     private float nextShotTime;
 
@@ -41,6 +42,11 @@ public class GunControls : MonoBehaviour
             playerStats = GetComponentInParent<PlayerStats>();
         }
 
+        if (hitEffects == null)
+        {
+            hitEffects = GetComponentInParent<PlayerHitEffects>();
+        }
+
         if (playerStats == null)
         {
             Debug.LogError("GunControls requires a PlayerStats component on the player or a parent.", this);
@@ -54,7 +60,13 @@ public class GunControls : MonoBehaviour
 
     private void Update()
     {
-        if (!isShooting || Time.timeScale <= 0f || Time.time < nextShotTime)
+        if (Time.timeScale <= 0f)
+        {
+            isShooting = false;
+            return;
+        }
+
+        if (!isShooting || Time.frameCount == CardSelectionUI.LastSelectionFrame || Time.time < nextShotTime)
         {
             return;
         }
@@ -71,7 +83,7 @@ public class GunControls : MonoBehaviour
 
     public void Shoot(InputAction.CallbackContext input)
     {
-        if (input.started)
+        if (input.started && Time.timeScale > 0f && Time.frameCount != CardSelectionUI.LastSelectionFrame)
         {
             isShooting = true;
         }
@@ -91,7 +103,14 @@ public class GunControls : MonoBehaviour
         EnemyHealth target = hit.collider.GetComponentInParent<EnemyHealth>();
         if (target != null)
         {
-            target.TakeDamage(GetStat(StatType.Damage, 5f));
+            float damage = GetStat(StatType.Damage, 5f);
+            target.TakeDamage(damage);
+            if (!target.IsDead() && hitEffects != null)
+            {
+                var context = new HitContext(target, hit.point, damage);
+                foreach (IOnHitEffect effect in hitEffects.Effects)
+                    effect.OnHit(in context);
+            }
         }
 
         if (impactEffect != null)
