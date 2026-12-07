@@ -22,14 +22,21 @@ public class WaveManager : MonoBehaviour {
     [SerializeField, Min(0f)]
     private float offerDelay = 1f;
 
+    // Supports both room-based encounters and the original
+    // continuous wave system used during development.
     [SerializeField] private bool roomBasedMode;
 
     private Room activeRoom;
 
+    // Track living enemies without counting the same instance twice.
     private readonly HashSet<EnemyHealth> aliveEnemies = new();
+
+    // Track enemies that have not yet been spawned separately.
     private int remainingToSpawn;
 
     public int CurrentWave { get; private set; }
+
+    // Use a state machine to control the different stages of combat.
     public WaveState State { get; private set; } = WaveState.Starting;
 
     private void Awake() {
@@ -59,6 +66,8 @@ public class WaveManager : MonoBehaviour {
         }
     }
 
+    // Subscribe to events instead of repeatedly checking whether
+    // an enemy has spawned or the player has selected a card.
     private void OnEnable() {
         if(enemySpawner != null) {
             enemySpawner.EnemySpawned += OnEnemySpawned;
@@ -77,6 +86,7 @@ public class WaveManager : MonoBehaviour {
         }
     }
 
+    // Remove event subscriptions when the component is disabled.
     private void OnDisable() {
         if(enemySpawner != null) {
             enemySpawner.EnemySpawned -= OnEnemySpawned;
@@ -95,8 +105,10 @@ public class WaveManager : MonoBehaviour {
         }
     }
 
-    // Called when the player enters an uncleared combat room
+    // Called when the player enters an uncleared combat room.
     public void BeginRoomWave(Room room, Transform player, int day) {
+        // Prevent overlapping encounters and repeated combat
+        // in rooms that have already been cleared.
         if(!roomBasedMode ||
            !isActiveAndEnabled ||
            activeRoom != null ||
@@ -106,11 +118,15 @@ public class WaveManager : MonoBehaviour {
             return;
         }
 
+        // Lock the room's doors until the encounter is complete.
         activeRoom = room;
         room.SetCombatLocked(true);
 
         CurrentWave++;
 
+        // Increase difficulty based on the current day.
+        // With the default values, the enemy count progresses
+        // from 5 on day one to 13 on day five.
         remainingToSpawn = Mathf.Max(
             1,
             firstWaveEnemyCount + (day - 1) * additionalEnemiesPerWave
@@ -123,7 +139,8 @@ public class WaveManager : MonoBehaviour {
         if(!enemySpawner.SpawnEnemiesInRoom(
             remainingToSpawn, spawnInterval, room, player
         )) {
-            // Prevent the player from becoming trapped if spawning fails
+            // Prevent the player from becoming trapped if spawning fails.
+            // Restore the encounter state and unlock the room.
             remainingToSpawn = 0;
             CurrentWave--;
 
@@ -141,6 +158,8 @@ public class WaveManager : MonoBehaviour {
         }
     }
 
+    // Mark the room as permanently cleared for the current level
+    // and allow the player to continue exploring.
     private void CompleteRoom() {
         if(activeRoom != null) {
             activeRoom.CompleteCombat();
@@ -152,7 +171,7 @@ public class WaveManager : MonoBehaviour {
         UpdateHUD();
     }
 
-    // Original continuous wave behavior
+    // Original continuous wave behavior.
     private void BeginNextWave() {
         CurrentWave++;
 
@@ -183,6 +202,8 @@ public class WaveManager : MonoBehaviour {
             return;
         }
 
+        // Move the enemy from the pending spawn count
+        // into the collection of currently living enemies.
         if(remainingToSpawn > 0) {
             remainingToSpawn--;
         }
@@ -191,6 +212,8 @@ public class WaveManager : MonoBehaviour {
             enemy.Died += OnEnemyDied;
         }
 
+        // Once every enemy has spawned, wait for the
+        // remaining enemies to be defeated.
         if(remainingToSpawn == 0) {
             State = WaveState.WaitingForEnemies;
         }
@@ -199,6 +222,7 @@ public class WaveManager : MonoBehaviour {
     }
 
     private void OnEnemyDied(EnemyHealth enemy) {
+        // Remove defeated enemies and check whether combat is complete.
         if(enemy != null && aliveEnemies.Remove(enemy)) {
             enemy.Died -= OnEnemyDied;
 
@@ -208,6 +232,9 @@ public class WaveManager : MonoBehaviour {
     }
 
     private void TryCompleteWave() {
+        // A wave is only complete when no enemies remain alive
+        // and there are no additional enemies waiting to spawn.
+        // The state checks prevent multiple card offers.
         if(State == WaveState.Intermission ||
            State == WaveState.ChoosingCard ||
            remainingToSpawn > 0 ||
@@ -219,12 +246,15 @@ public class WaveManager : MonoBehaviour {
 
         UpdateHUD();
 
+        // Delay the upgrade selection without blocking gameplay.
         StartCoroutine(OfferAfterDelay());
     }
 
     private IEnumerator OfferAfterDelay() {
         yield return new WaitForSeconds(offerDelay);
 
+        // If no cards are available, complete the encounter anyway
+        // so the player can continue after reaching card stack limits.
         if(cards == null || !cards.RequestOffer()) {
             if(roomBasedMode) {
                 CompleteRoom();
@@ -242,6 +272,8 @@ public class WaveManager : MonoBehaviour {
     private void OnCardPicked(CardDefinition card) {
         if(State != WaveState.ChoosingCard) return;
 
+        // In room-based mode, choosing an upgrade finishes
+        // the encounter and unlocks the room.
         if(roomBasedMode) {
             CompleteRoom();
             return;
@@ -261,6 +293,8 @@ public class WaveManager : MonoBehaviour {
     }
 
     private void UpdateHUD() {
+        // Display both living enemies and enemies waiting to spawn
+        // so the player knows how many enemies remain in the encounter.
         if(waveHUD != null) {
             waveHUD.UpdateWaveInfo(
                 CurrentWave,

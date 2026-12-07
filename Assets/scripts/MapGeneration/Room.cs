@@ -6,7 +6,11 @@ public class Room : MonoBehaviour {
 
     public Transform PlayerSpawnPoint => playerSpawnPoint;
 
+    // Associate the physical room with its logical graph representation.
     public RoomData data { get; private set; }
+
+    // Track combat progress to control room accessibility
+    // and prevent completed encounters from repeating.
     public bool CombatLocked { get; private set; }
     public bool CombatCleared { get; private set; }
 
@@ -22,11 +26,16 @@ public class Room : MonoBehaviour {
     public void Initialize(RoomData roomData) {
         data = roomData;
 
+        // Initially disable all doors so MapGenerator can
+        // selectively enable them based on graph connections.
         foreach(Door door in doors) {
             door.gameObject.SetActive(false);
         }
 
-        Transform destructible = transform.Find("Furniture/Destructible");        
+        // Dynamically assign breakable behavior to designated furniture
+        // instead of manually configuring every individual object.
+        Transform destructible = transform.Find("Furniture/Destructible");
+
         if(destructible != null) {
             foreach(Transform furniture in destructible) {
                 if(furniture.GetComponent<Breakable>() == null) {
@@ -36,6 +45,8 @@ public class Room : MonoBehaviour {
         }
     }
 
+    // Find a specific door by its directional name
+    // when connecting neighboring rooms.
     public Door GetDoor(string doorName) {
         foreach(Door door in doors) {
             if(door.name == doorName) {
