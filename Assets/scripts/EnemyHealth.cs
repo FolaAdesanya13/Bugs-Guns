@@ -30,7 +30,10 @@ public class EnemyHealth : MonoBehaviour
             return;
         }
 
+        AudioManager.Instance?.PlayBugDeath();
+
         isDead = true;
+        ScoreManager.Instance?.AddScore(10);
         if (explosionEffect != null)
         {
             Instantiate(explosionEffect, transform.position, Quaternion.identity);

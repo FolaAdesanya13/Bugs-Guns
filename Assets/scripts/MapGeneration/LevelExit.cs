@@ -22,7 +22,7 @@ public class LevelExit : MonoBehaviour {
         }
 
         activated = true;
-
+        AudioManager.Instance?.PlayEngineStart();
         manager.NextLevel();
     }
 }

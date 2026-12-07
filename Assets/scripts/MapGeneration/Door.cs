@@ -48,7 +48,8 @@ public class Door : MonoBehaviour {
             destination.entryPoint.position;
 
         player.enabled = true;
-
+        AudioManager.Instance?.PlayDoorTransition();
+        
         MapGenerator mapGenerator =
             GetComponentInParent<MapGenerator>();
 

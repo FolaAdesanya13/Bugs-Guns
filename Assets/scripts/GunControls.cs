@@ -95,6 +95,7 @@ public class GunControls : MonoBehaviour
 
     private void ShootOnce()
     {
+        AudioManager.Instance?.PlayGunshot();
         if (!GetHit(out RaycastHit hit))
         {
             return;
@@ -110,6 +111,13 @@ public class GunControls : MonoBehaviour
                 var context = new HitContext(target, hit.point, damage);
                 foreach (IOnHitEffect effect in hitEffects.Effects)
                     effect.OnHit(in context);
+            }
+        }
+        else {
+            Breakable furniture = hit.collider.GetComponentInParent<Breakable>();
+
+            if(furniture != null) {
+                furniture.Break();
             }
         }
 

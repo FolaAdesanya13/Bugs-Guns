@@ -33,3 +33,17 @@
 # Unity recovery files
 /Assets/_Recovery/
 /Assets/_Recovery.meta
+
+# Imported character assets
+/Assets/FreeAnimatedSpaceMan/
+/Assets/FreeAnimatedSpaceMan.meta
+/Assets/Stylized3DMonster/
+/Assets/Stylized3DMonster.meta
+
+# Unity crash dumps
+mono_crash.*
+# Imported character assets (renamed)
+/Assets/1FreeAnimatedSpaceMan/
+/Assets/1FreeAnimatedSpaceMan.meta
+/Assets/1Stylized3DMonster/
+/Assets/1Stylized3DMonster.meta

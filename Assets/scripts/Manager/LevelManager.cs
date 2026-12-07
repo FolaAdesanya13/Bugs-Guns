@@ -44,5 +44,6 @@ public class LevelManager : MonoBehaviour {
         GameCompleted = true;
 
         Debug.Log("Game Completed!");
+        GameManager.Instance?.Victory();
     }
 }
