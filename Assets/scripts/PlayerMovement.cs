@@ -87,7 +87,7 @@ public class PlayerMovement : MonoBehaviour {
     }
 
     void Update() {
-        if(cc == null) return;
+        if(cc == null || Time.timeScale <= 0f) return;
 
         Vector3 movementDirection = new Vector3(
             moveInput.x, 0f, moveInput.y
