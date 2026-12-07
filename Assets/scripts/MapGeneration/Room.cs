@@ -1,4 +1,3 @@
-
 using UnityEngine;
 
 public class Room : MonoBehaviour {
@@ -8,11 +7,21 @@ public class Room : MonoBehaviour {
     public Transform PlayerSpawnPoint => playerSpawnPoint;
 
     public RoomData data { get; private set; }
+    public bool CombatLocked { get; private set; }
+    public bool CombatCleared { get; private set; }
+
+    public void SetCombatLocked(bool locked) {
+        CombatLocked = locked;
+    }
+
+    public void CompleteCombat() {
+        CombatCleared = true;
+        CombatLocked = false;
+    }
 
     public void Initialize(RoomData roomData) {
         data = roomData;
 
-        // Disable all doors initially
         foreach(Door door in doors) {
             door.gameObject.SetActive(false);
         }

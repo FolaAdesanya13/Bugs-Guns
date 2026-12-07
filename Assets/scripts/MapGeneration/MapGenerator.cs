@@ -1,6 +1,6 @@
-
 using System.Collections.Generic;
 using UnityEngine;
+using Unity.AI.Navigation;
 
 public class MapGenerator : MonoBehaviour {
     [SerializeField] private int level = 1;
@@ -14,11 +14,14 @@ public class MapGenerator : MonoBehaviour {
     [SerializeField] private CharacterController player;
 
     [SerializeField] private Minimap minimap;
+    [SerializeField] private WaveManager waveManager;
+    [SerializeField] private NavMeshSurface navMeshSurface;
 
     public int CurrentLevel => level;
 
     private List<Room> physicalRooms = new List<Room>();
     private List<RoomData> rooms = new List<RoomData>();
+
     public IReadOnlyList<RoomData> Rooms => rooms;
 
     private HashSet<Room> usedRoomsThisRun = new HashSet<Room>();
@@ -219,7 +222,6 @@ public class MapGenerator : MonoBehaviour {
     }
 
     // Calculate shortest distances using BFS
-    
     private bool UpdateDepths() {
         foreach(RoomData room in rooms) {
             room.depth = -1;
@@ -259,7 +261,6 @@ public class MapGenerator : MonoBehaviour {
 
         return true;
     }
-
 
     // -------------------------
     // Door Connections
@@ -366,7 +367,10 @@ public class MapGenerator : MonoBehaviour {
             candidates.AddRange(combatRoomPrefabs);
         }
 
-        Room selected = candidates[Random.Range(0, candidates.Count)];
+        Room selected = candidates[
+            Random.Range(0, candidates.Count)
+        ];
+
         usedRoomsThisRun.Add(selected);
         usedRoomsThisLevel.Add(selected);
 
@@ -420,8 +424,11 @@ public class MapGenerator : MonoBehaviour {
         // Instantiate generated rooms
         foreach(RoomData data in rooms) {
             Room prefab = GetRoomPrefab(data.type);
-            Debug.Log($"Day {level} | Room {data.id}: {prefab.name}");
-            
+
+            Debug.Log(
+                $"Day {level} | Room {data.id}: {prefab.name}"
+            );
+
             Vector3 position = new Vector3(
                 data.id * roomSpacing, 0f, 0f
             );
@@ -443,6 +450,12 @@ public class MapGenerator : MonoBehaviour {
             return;
         }
 
+        // Build navigation for the newly generated rooms
+        if(navMeshSurface != null) {
+            Physics.SyncTransforms();
+            navMeshSurface.BuildNavMesh();
+        }
+
         SpawnPlayer();
 
         if(minimap != null) {
@@ -452,7 +465,6 @@ public class MapGenerator : MonoBehaviour {
             Debug.LogWarning("Missing minimap reference");
         }
     }
-
 
     private void SpawnPlayer() {
         if(player == null) {
@@ -482,8 +494,22 @@ public class MapGenerator : MonoBehaviour {
         if(minimap != null) {
             minimap.EnterRoom(roomId);
         }
-    }
 
+        // Start combat when entering an uncleared combat room
+        if(waveManager != null &&
+           player != null &&
+           roomId >= 0 &&
+           roomId < physicalRooms.Count) {
+
+            Room room = physicalRooms[roomId];
+
+            if(room.data.type == "Combat" && !room.CombatCleared) {
+                waveManager.BeginRoomWave(
+                    room, player.transform, level
+                );
+            }
+        }
+    }
 
     // -------------------------
     // Debugging

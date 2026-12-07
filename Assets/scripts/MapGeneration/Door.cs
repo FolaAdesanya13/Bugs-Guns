@@ -5,11 +5,13 @@ public class Door : MonoBehaviour {
 
     private Door destination;
     private float nextTeleportTime = 0f;
+
     public void ConnectTo(Door otherDoor) {
         Debug.Log(
             $"[Connection] {GetComponentInParent<Room>().name}/{name} -> " +
             $"{otherDoor.GetComponentInParent<Room>().name}/{otherDoor.name}"
         );
+
         destination = otherDoor;
     }
 
@@ -27,7 +29,10 @@ public class Door : MonoBehaviour {
         Room sourceRoom = GetComponentInParent<Room>();
         Room targetRoom = destination.GetComponentInParent<Room>();
 
-        // Testing some stuff through debug
+        // Prevent teleportation during combat
+        if(sourceRoom == null || targetRoom == null) return;
+        if(sourceRoom.CombatLocked || targetRoom.CombatLocked) return;
+
         Debug.Log(
             $"[Teleport] {sourceRoom.name}/{gameObject.name} -> " +
             $"{targetRoom.name}/{destination.gameObject.name} | " +
@@ -43,6 +48,7 @@ public class Door : MonoBehaviour {
             destination.entryPoint.position;
 
         player.enabled = true;
+
         MapGenerator mapGenerator =
             GetComponentInParent<MapGenerator>();
 
