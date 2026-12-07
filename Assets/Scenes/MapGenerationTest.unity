@@ -795,6 +795,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::GunControls
   gun: {fileID: 550761540}
   playerStats: {fileID: 0}
+  hitEffects: {fileID: 0}
   impactEffect: {fileID: 1716601059115891672, guid: 4c0508470f2f00a488e40212be2eb8b6, type: 3}
 --- !u!114 &1594378726
 MonoBehaviour:
@@ -1141,13 +1142,15 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::MapGenerator
   level: 1
   startRoomPrefab: {fileID: 1181888642265209781, guid: 5a4ef243277fd4a5a860dccbb38b182e, type: 3}
-  exitRoomPrefab: {fileID: 4262131908917475614, guid: 22a0485db2de34d7b8be11b077dffa09, type: 3}
+  exitRoomPrefab: {fileID: 4793498730263111349, guid: 7f04ebf7a777046bfad9f723b4922fd0, type: 3}
   combatRoomPrefabs:
   - {fileID: 281408199799180026, guid: 8d860ab85798a47a4b860b24617158e1, type: 3}
   - {fileID: 5142508260203101292, guid: 4d8437c492da04019aef2bfa6b670558, type: 3}
   - {fileID: 6927416533895218886, guid: 08e711b83b41d46feac626aade106155, type: 3}
   - {fileID: 4511754882006034766, guid: ec1425b4edaaa47a8b82bb3b130519c4, type: 3}
   - {fileID: 2734083841222641376, guid: 8ac31912a2b7a40e4bd2ed666f06ba38, type: 3}
+  - {fileID: 1582869751480831896, guid: c45e32e00c152451889d5e9ba8cd2d82, type: 3}
+  - {fileID: 3803073524896128407, guid: 2b9313e2ffddd45b2a0623d1474052bf, type: 3}
   roomSpacing: 50
   player: {fileID: 1594378728}
   minimap: {fileID: 1740635856}
@@ -1311,6 +1314,10 @@ PrefabInstance:
     - target: {fileID: 1481265365677839322, guid: 22a0485db2de34d7b8be11b077dffa09, type: 3}
       propertyPath: m_Name
       value: ExitRoom
+      objectReference: {fileID: 0}
+    - target: {fileID: 1481265365677839322, guid: 22a0485db2de34d7b8be11b077dffa09, type: 3}
+      propertyPath: m_IsActive
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 3187241813246225562, guid: 22a0485db2de34d7b8be11b077dffa09, type: 3}
       propertyPath: m_LocalPosition.x
