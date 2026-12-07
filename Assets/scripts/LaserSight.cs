@@ -1,4 +1,3 @@
-
 using UnityEngine;
 
 [RequireComponent(typeof(LineRenderer))]
@@ -11,6 +10,7 @@ public class LaserSight : MonoBehaviour {
     void Awake() {
         laser = GetComponent<LineRenderer>();
 
+        // Represent the laser using two endpoints in world space.
         laser.positionCount = 2;
         laser.useWorldSpace = true;
 
@@ -21,9 +21,13 @@ public class LaserSight : MonoBehaviour {
         laser.endColor = Color.red;
     }
 
+    // Update after the player's movement and rotation
+    // so the laser follows the current aiming direction.
     void LateUpdate() {
         if(gunControls == null) return;
 
+        // Use the same raycast logic as GunControls so the laser
+        // visually communicates where the player's shot will hit.
         Vector3 origin = gunControls.GunPosition;
         Vector3 aimPoint = gunControls.GetAimPoint();
 
@@ -31,6 +35,8 @@ public class LaserSight : MonoBehaviour {
         laser.SetPosition(1, aimPoint);
 
         if(laserDot != null) {
+            // Offset the dot slightly toward the gun to prevent
+            // it from being embedded in the surface being targeted.
             laserDot.position = aimPoint
                 - gunControls.GunDirection * 0.02f;
         }

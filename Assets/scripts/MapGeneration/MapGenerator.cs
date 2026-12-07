@@ -4,6 +4,7 @@ using UnityEngine;
 using Unity.AI.Navigation;
 using TMPro;
 
+// Generates the logical room graph first, then builds a playable Unity level from it.
 public class MapGenerator : MonoBehaviour {
     [SerializeField] private int level = 1;
 
@@ -23,11 +24,13 @@ public class MapGenerator : MonoBehaviour {
 
     public int CurrentLevel => level;
 
+    // Keep the instantiated rooms separate from the graph data. Room IDs index both lists.
     private List<Room> physicalRooms = new List<Room>();
     private List<RoomData> rooms = new List<RoomData>();
 
     public IReadOnlyList<RoomData> Rooms => rooms;
 
+    // Track prefab usage across the whole run and within each day to reduce repetition.
     private HashSet<Room> usedRoomsThisRun = new HashSet<Room>();
     private HashSet<Room> usedRoomsThisLevel = new HashSet<Room>();
 
@@ -56,16 +59,19 @@ public class MapGenerator : MonoBehaviour {
 
     public void GenerateLevel(int level) {
         level = Mathf.Clamp(level, 1, 5);
+        // Increase the number of rooms each day, from four on day one to eight on day five.
         int roomCount = 3 + level;
 
         // Randomly decide whether to attempt a cycle
         bool wantCycle = level > 1 && Random.value < 0.6f;
 
+        // Limit regeneration attempts so optional loops cannot stall level generation.
         int maxAttempts = wantCycle ? 20 : 1;
 
         for(int attempt = 0; attempt < maxAttempts; attempt++) {
             rooms.Clear();
 
+            // Use a logical 2D grid for the layout, starting at the origin.
             List<Vector2Int> path = new List<Vector2Int>();
             path.Add(Vector2Int.zero);
 
@@ -90,6 +96,7 @@ public class MapGenerator : MonoBehaviour {
                 ));
             }
 
+            // The main path connects every room before optional shortcuts are considered.
             // Connect the main path
             for(int i = 0; i < roomCount - 1; i++) {
                 AddConnection(i, i + 1);
@@ -114,12 +121,14 @@ public class MapGenerator : MonoBehaviour {
     private bool GeneratePath(
         List<Vector2Int> path, int roomCount
     ) {
+        // Base case: the recursive search has placed every required room.
         if(path.Count == roomCount) {
             return true;
         }
 
         Vector2Int current = path[path.Count - 1];
 
+        // Randomize the first direction, then try all four directions in cyclic order.
         int start = Random.Range(0, directions.Length);
 
         for(int i = 0; i < directions.Length; i++) {
@@ -132,6 +141,7 @@ public class MapGenerator : MonoBehaviour {
 
             path.Add(next);
 
+            // Recursively extend the path. If it fails, remove the last cell and try another direction.
             if(GeneratePath(path, roomCount)) {
                 return true;
             }
@@ -143,6 +153,7 @@ public class MapGenerator : MonoBehaviour {
         return false;
     }
 
+    // Each edge is stored in both adjacency lists because doors can be traversed in both directions.
     private void AddConnection(int first, int second) {
         rooms[first].connections.Add(second);
         rooms[second].connections.Add(first);
@@ -153,6 +164,7 @@ public class MapGenerator : MonoBehaviour {
         rooms[second].connections.Remove(first);
     }
 
+    // Match graph degree limits to the number of doors available on each room type.
     private int GetDoorLimit(RoomData room) {
         switch(room.type) {
             case "Start":
@@ -168,6 +180,7 @@ public class MapGenerator : MonoBehaviour {
 
     // Create additional connections between adjacent rooms
     private int AddExtraConnections(int level) {
+        // Collect potential extra edges once, without considering the same unordered pair twice.
         List<Vector2Int> candidates = new List<Vector2Int>();
 
         for(int i = 0; i < rooms.Count; i++) {
@@ -189,6 +202,7 @@ public class MapGenerator : MonoBehaviour {
                 Vector2Int difference =
                     first.gridPosition - second.gridPosition;
 
+                // Manhattan distance of one means the rooms share a side, not just a corner.
                 int distance =
                     Mathf.Abs(difference.x) +
                     Mathf.Abs(difference.y);
@@ -200,6 +214,7 @@ public class MapGenerator : MonoBehaviour {
             }
         }
 
+        // Choose a random target number of extra edges; later days may have more alternate routes.
         int target = Random.Range(1, level + 1);
         int added = 0;
 
@@ -217,6 +232,7 @@ public class MapGenerator : MonoBehaviour {
                 continue;
             }
 
+            // Tentatively add this shortcut. Roll it back if the shortest-path restrictions fail.
             AddConnection(first.id, second.id);
 
             // Ensure exit remains among the furthest rooms
@@ -236,9 +252,11 @@ public class MapGenerator : MonoBehaviour {
     // Calculate shortest distances using BFS
     private bool UpdateDepths() {
         foreach(RoomData room in rooms) {
+            // Use -1 as the unvisited marker for breadth-first search.
             room.depth = -1;
         }
 
+        // BFS uses a FIFO queue to visit rooms in order of increasing distance from the start.
         Queue<int> queue = new Queue<int>();
 
         rooms[0].depth = 0;
@@ -250,11 +268,13 @@ public class MapGenerator : MonoBehaviour {
             foreach(int id in current.connections) {
                 if(rooms[id].depth != -1) continue;
 
+                // The first visit gives the shortest distance in an unweighted graph, measured in doors.
                 rooms[id].depth = current.depth + 1;
                 queue.Enqueue(id);
             }
         }
 
+        // Validate shortest routes, not just the original generated path, after adding shortcuts.
         int exitDepth = rooms[rooms.Count - 1].depth;
 
         // Require at least two combat rooms before the exit
@@ -278,6 +298,7 @@ public class MapGenerator : MonoBehaviour {
     // Door Connections
     // -------------------------
 
+    // Convert logical grid directions into the matching named doors on room prefabs.
     private string GetDoorName(Vector2Int direction) {
         if(direction == Vector2Int.up) {
             return "NorthDoor";
@@ -310,6 +331,7 @@ public class MapGenerator : MonoBehaviour {
                     neighbor.gridPosition - room.gridPosition;
 
                 string firstDoorName = GetDoorName(direction);
+                // The neighboring room uses the opposite-facing door for the same connection.
                 string secondDoorName = GetDoorName(-direction);
 
                 Door first = physicalRooms[room.id]
@@ -327,6 +349,7 @@ public class MapGenerator : MonoBehaviour {
                     return false;
                 }
 
+                // Link both door objects and activate only the doors used by the generated graph.
                 first.ConnectTo(second);
                 second.ConnectTo(first);
 
@@ -379,6 +402,7 @@ public class MapGenerator : MonoBehaviour {
             candidates.AddRange(combatRoomPrefabs);
         }
 
+        // Randomly select from the best available pool after filtering out repeated room designs.
         Room selected = candidates[
             Random.Range(0, candidates.Count)
         ];
@@ -407,6 +431,7 @@ public class MapGenerator : MonoBehaviour {
             }
         }
 
+        // Finish the abstract layout before creating physical objects or building navigation.
         GenerateLevel(this.level);
         PrintMap();
 
@@ -429,6 +454,7 @@ public class MapGenerator : MonoBehaviour {
     private void SpawnRooms() {
         // Remove previous rooms
         foreach(Room room in physicalRooms) {
+            // Deactivate old rooms immediately because Destroy is deferred until the end of the frame.
             room.gameObject.SetActive(false);
             Destroy(room.gameObject);
         }
@@ -449,6 +475,8 @@ public class MapGenerator : MonoBehaviour {
                 $"Day {level} | Room {data.id}: {prefab.name}"
             );
 
+            // Space physical rooms along the X axis rather than using their logical grid coordinates.
+            // Door teleportation preserves the logical layout while preventing rooms from overlapping.
             Vector3 position = new Vector3(
                 data.id * roomSpacing, 0f, 0f
             );
@@ -460,6 +488,7 @@ public class MapGenerator : MonoBehaviour {
 
             room.name = data.type + "_" + data.id;
 
+            // Attach the graph data to the room instance before connecting its doors.
             room.Initialize(data);
             room.gameObject.SetActive(true);
 
@@ -472,6 +501,7 @@ public class MapGenerator : MonoBehaviour {
 
         // Build navigation for the newly generated rooms
         if(navMeshSurface != null) {
+            // Synchronize the new room transforms before rebuilding navigation for the generated geometry.
             Physics.SyncTransforms();
             navMeshSurface.BuildNavMesh();
         }
@@ -499,6 +529,7 @@ public class MapGenerator : MonoBehaviour {
             return;
         }
 
+        // Temporarily disable the CharacterController to reposition the player directly at the spawn point.
         player.enabled = false;
         player.transform.position = spawn.position;
         player.enabled = true;
@@ -510,6 +541,7 @@ public class MapGenerator : MonoBehaviour {
         );
     }
 
+    // A room transition updates exploration UI, health recovery, and combat through one entry point.
     public void EnterRoom(int roomId) {
         if(roomId < 0 || roomId >= physicalRooms.Count) {
             return;
