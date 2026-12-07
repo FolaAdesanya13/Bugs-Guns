@@ -21,6 +21,9 @@ public class MapGenerator : MonoBehaviour {
     private List<RoomData> rooms = new List<RoomData>();
     public IReadOnlyList<RoomData> Rooms => rooms;
 
+    private HashSet<Room> usedRoomsThisRun = new HashSet<Room>();
+    private HashSet<Room> usedRoomsThisLevel = new HashSet<Room>();
+
     private static readonly Vector2Int[] directions = {
         Vector2Int.up,
         Vector2Int.down,
@@ -335,12 +338,39 @@ public class MapGenerator : MonoBehaviour {
                 return exitRoomPrefab;
 
             default:
-                int index = Random.Range(
-                    0, combatRoomPrefabs.Length
-                );
-
-                return combatRoomPrefabs[index];
+                return GetCombatRoomPrefab();
         }
+    }
+
+    private Room GetCombatRoomPrefab() {
+        List<Room> candidates = new List<Room>();
+
+        // Prioritize rooms that have not appeared this run
+        foreach(Room prefab in combatRoomPrefabs) {
+            if(!usedRoomsThisRun.Contains(prefab)) {
+                candidates.Add(prefab);
+            }
+        }
+
+        // Once every room has appeared, avoid repeats within this level
+        if(candidates.Count == 0) {
+            foreach(Room prefab in combatRoomPrefabs) {
+                if(!usedRoomsThisLevel.Contains(prefab)) {
+                    candidates.Add(prefab);
+                }
+            }
+        }
+
+        // Allow repeats only when there are not enough unique prefabs
+        if(candidates.Count == 0) {
+            candidates.AddRange(combatRoomPrefabs);
+        }
+
+        Room selected = candidates[Random.Range(0, candidates.Count)];
+        usedRoomsThisRun.Add(selected);
+        usedRoomsThisLevel.Add(selected);
+
+        return selected;
     }
 
     public void BuildLevel(int level) {
@@ -381,10 +411,17 @@ public class MapGenerator : MonoBehaviour {
 
         physicalRooms.Clear();
 
+        usedRoomsThisLevel.Clear();
+
+        if(level == 1) {
+            usedRoomsThisRun.Clear();
+        }
+
         // Instantiate generated rooms
         foreach(RoomData data in rooms) {
             Room prefab = GetRoomPrefab(data.type);
-
+            Debug.Log($"Day {level} | Room {data.id}: {prefab.name}");
+            
             Vector3 position = new Vector3(
                 data.id * roomSpacing, 0f, 0f
             );
