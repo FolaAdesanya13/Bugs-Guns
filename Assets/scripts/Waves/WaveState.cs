@@ -3,5 +3,6 @@ public enum WaveState
     Starting,
     Spawning,
     WaitingForEnemies,
-    Intermission
+    Intermission,
+    ChoosingCard
 }

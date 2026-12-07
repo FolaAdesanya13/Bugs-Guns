@@ -6,10 +6,12 @@ public class WaveManager : MonoBehaviour
 {
     [SerializeField] private EnemySpawn enemySpawner;
     [SerializeField] private WaveHUD waveHUD;
+    [SerializeField] private CardManager cards;
     [SerializeField, Min(1)] private int firstWaveEnemyCount = 5;
     [SerializeField, Min(0)] private int additionalEnemiesPerWave = 2;
     [SerializeField, Min(0f)] private float spawnInterval = 0.5f;
     [SerializeField, Min(0f)] private float intermissionDuration = 3f;
+    [SerializeField, Min(0f)] private float offerDelay = 1f;
 
     private readonly HashSet<EnemyHealth> aliveEnemies = new();
     private int remainingToSpawn;
@@ -35,6 +37,11 @@ public class WaveManager : MonoBehaviour
         {
             Debug.LogWarning("Assign a WaveHUD component to WaveManager.", this);
         }
+
+        if (cards == null)
+        {
+            Debug.LogWarning("Assign a CardManager to enable card offers between waves.", this);
+        }
     }
 
     private void OnEnable()
@@ -43,6 +50,7 @@ public class WaveManager : MonoBehaviour
         {
             enemySpawner.EnemySpawned += OnEnemySpawned;
         }
+        if (cards != null) cards.CardPicked += OnCardPicked;
     }
 
     private void Start()
@@ -51,13 +59,17 @@ public class WaveManager : MonoBehaviour
         BeginNextWave();
     }
 
-    private void OnDestroy()
+    private void OnDisable()
     {
         if (enemySpawner != null)
         {
             enemySpawner.EnemySpawned -= OnEnemySpawned;
         }
+        if (cards != null) cards.CardPicked -= OnCardPicked;
+    }
 
+    private void OnDestroy()
+    {
         foreach (EnemyHealth enemy in aliveEnemies)
         {
             if (enemy != null)
@@ -120,11 +132,31 @@ public class WaveManager : MonoBehaviour
 
     private void TryCompleteWave()
     {
-        if (State == WaveState.Intermission || remainingToSpawn > 0 || aliveEnemies.Count > 0)
+        if (State == WaveState.Intermission || State == WaveState.ChoosingCard ||
+            remainingToSpawn > 0 || aliveEnemies.Count > 0)
         {
             return;
         }
 
+        State = WaveState.ChoosingCard;
+        UpdateHUD();
+        StartCoroutine(OfferAfterDelay());
+    }
+
+    private IEnumerator OfferAfterDelay()
+    {
+        yield return new WaitForSeconds(offerDelay);
+        if (cards == null || !cards.RequestOffer())
+        {
+            State = WaveState.Intermission;
+            UpdateHUD();
+            StartCoroutine(BeginNextWaveAfterDelay());
+        }
+    }
+
+    private void OnCardPicked(CardDefinition card)
+    {
+        if (State != WaveState.ChoosingCard) return;
         State = WaveState.Intermission;
         UpdateHUD();
         StartCoroutine(BeginNextWaveAfterDelay());
