@@ -188,7 +188,7 @@ public class EnemySpawn : MonoBehaviour {
             if(agent != null && prefabAgent != null) {
                 agent.speed = Mathf.Max(
                     0.01f,
-                    prefabAgent.speed + UnityEngine.Random.Range(-0.1f, 0.1f)
+                    prefabAgent.speed + UnityEngine.Random.Range(-0.5f, 0.5f)
                 );
             }
 

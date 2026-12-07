@@ -99,6 +99,7 @@ public class CardManager : MonoBehaviour
         foreach (CardEffect effect in card.effects) effect.Apply(context);
         owned[card] = GetStacks(card) + 1;
         CardPicked?.Invoke(card);
+        AudioManager.Instance?.PlayLevelUp();
     }
 
     public int GetStacks(CardDefinition card)

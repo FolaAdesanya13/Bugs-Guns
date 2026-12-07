@@ -1,6 +1,8 @@
+
 using System.Collections.Generic;
 using UnityEngine;
 using Unity.AI.Navigation;
+using TMPro;
 
 public class MapGenerator : MonoBehaviour {
     [SerializeField] private int level = 1;
@@ -16,6 +18,8 @@ public class MapGenerator : MonoBehaviour {
     [SerializeField] private Minimap minimap;
     [SerializeField] private WaveManager waveManager;
     [SerializeField] private NavMeshSurface navMeshSurface;
+    [SerializeField] private TMP_Text dayText;
+    [SerializeField] private PlayerHealth playerHealth;
 
     public int CurrentLevel => level;
 
@@ -35,6 +39,14 @@ public class MapGenerator : MonoBehaviour {
     };
 
     void Start() {
+        if(playerHealth == null && player != null) {
+            playerHealth = player.GetComponentInChildren<PlayerHealth>();
+        }
+
+        if(playerHealth == null) {
+            Debug.LogError("PlayerHealth component not found!");
+        }
+
         BuildLevel(level);
     }
 
@@ -404,6 +416,14 @@ public class MapGenerator : MonoBehaviour {
         }
 
         SpawnRooms();
+
+        // Update the current day
+        if(dayText != null) {
+            dayText.text = $"Day {this.level}/5";
+        }
+
+        // Recover health upon entering the new starting room
+        playerHealth?.EnterRoom(this.level, 0);
     }
 
     private void SpawnRooms() {
@@ -491,16 +511,25 @@ public class MapGenerator : MonoBehaviour {
     }
 
     public void EnterRoom(int roomId) {
+        if(roomId < 0 || roomId >= physicalRooms.Count) {
+            return;
+        }
+
+        // Update the minimap
         if(minimap != null) {
             minimap.EnterRoom(roomId);
         }
 
-        // Start combat when entering an uncleared combat room
-        if(waveManager != null &&
-           player != null &&
-           roomId >= 0 &&
-           roomId < physicalRooms.Count) {
+        // Recover health when visiting a new room
+        if(playerHealth != null) {
+            playerHealth.EnterRoom(level, roomId);
+        }
+        else {
+            Debug.LogError("PlayerHealth reference is missing!");
+        }
 
+        // Start combat when entering an uncleared combat room
+        if(waveManager != null && player != null) {
             Room room = physicalRooms[roomId];
 
             if(room.data.type == "Combat" && !room.CombatCleared) {

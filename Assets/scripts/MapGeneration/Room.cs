@@ -25,6 +25,15 @@ public class Room : MonoBehaviour {
         foreach(Door door in doors) {
             door.gameObject.SetActive(false);
         }
+
+        Transform destructible = transform.Find("Furniture/Destructible");        
+        if(destructible != null) {
+            foreach(Transform furniture in destructible) {
+                if(furniture.GetComponent<Breakable>() == null) {
+                    furniture.gameObject.AddComponent<Breakable>();
+                }
+            }
+        }
     }
 
     public Door GetDoor(string doorName) {
