@@ -1,6 +1,6 @@
-
 using System.Collections.Generic;
 using UnityEngine;
+using Unity.AI.Navigation;
 
 public class MapGenerator : MonoBehaviour {
     [SerializeField] private int level = 1;
@@ -14,12 +14,18 @@ public class MapGenerator : MonoBehaviour {
     [SerializeField] private CharacterController player;
 
     [SerializeField] private Minimap minimap;
+    [SerializeField] private WaveManager waveManager;
+    [SerializeField] private NavMeshSurface navMeshSurface;
 
     public int CurrentLevel => level;
 
     private List<Room> physicalRooms = new List<Room>();
     private List<RoomData> rooms = new List<RoomData>();
+
     public IReadOnlyList<RoomData> Rooms => rooms;
+
+    private HashSet<Room> usedRoomsThisRun = new HashSet<Room>();
+    private HashSet<Room> usedRoomsThisLevel = new HashSet<Room>();
 
     private static readonly Vector2Int[] directions = {
         Vector2Int.up,
@@ -216,7 +222,6 @@ public class MapGenerator : MonoBehaviour {
     }
 
     // Calculate shortest distances using BFS
-    
     private bool UpdateDepths() {
         foreach(RoomData room in rooms) {
             room.depth = -1;
@@ -256,7 +261,6 @@ public class MapGenerator : MonoBehaviour {
 
         return true;
     }
-
 
     // -------------------------
     // Door Connections
@@ -335,12 +339,42 @@ public class MapGenerator : MonoBehaviour {
                 return exitRoomPrefab;
 
             default:
-                int index = Random.Range(
-                    0, combatRoomPrefabs.Length
-                );
-
-                return combatRoomPrefabs[index];
+                return GetCombatRoomPrefab();
         }
+    }
+
+    private Room GetCombatRoomPrefab() {
+        List<Room> candidates = new List<Room>();
+
+        // Prioritize rooms that have not appeared this run
+        foreach(Room prefab in combatRoomPrefabs) {
+            if(!usedRoomsThisRun.Contains(prefab)) {
+                candidates.Add(prefab);
+            }
+        }
+
+        // Once every room has appeared, avoid repeats within this level
+        if(candidates.Count == 0) {
+            foreach(Room prefab in combatRoomPrefabs) {
+                if(!usedRoomsThisLevel.Contains(prefab)) {
+                    candidates.Add(prefab);
+                }
+            }
+        }
+
+        // Allow repeats only when there are not enough unique prefabs
+        if(candidates.Count == 0) {
+            candidates.AddRange(combatRoomPrefabs);
+        }
+
+        Room selected = candidates[
+            Random.Range(0, candidates.Count)
+        ];
+
+        usedRoomsThisRun.Add(selected);
+        usedRoomsThisLevel.Add(selected);
+
+        return selected;
     }
 
     public void BuildLevel(int level) {
@@ -381,9 +415,19 @@ public class MapGenerator : MonoBehaviour {
 
         physicalRooms.Clear();
 
+        usedRoomsThisLevel.Clear();
+
+        if(level == 1) {
+            usedRoomsThisRun.Clear();
+        }
+
         // Instantiate generated rooms
         foreach(RoomData data in rooms) {
             Room prefab = GetRoomPrefab(data.type);
+
+            Debug.Log(
+                $"Day {level} | Room {data.id}: {prefab.name}"
+            );
 
             Vector3 position = new Vector3(
                 data.id * roomSpacing, 0f, 0f
@@ -406,6 +450,12 @@ public class MapGenerator : MonoBehaviour {
             return;
         }
 
+        // Build navigation for the newly generated rooms
+        if(navMeshSurface != null) {
+            Physics.SyncTransforms();
+            navMeshSurface.BuildNavMesh();
+        }
+
         SpawnPlayer();
 
         if(minimap != null) {
@@ -415,7 +465,6 @@ public class MapGenerator : MonoBehaviour {
             Debug.LogWarning("Missing minimap reference");
         }
     }
-
 
     private void SpawnPlayer() {
         if(player == null) {
@@ -445,8 +494,22 @@ public class MapGenerator : MonoBehaviour {
         if(minimap != null) {
             minimap.EnterRoom(roomId);
         }
-    }
 
+        // Start combat when entering an uncleared combat room
+        if(waveManager != null &&
+           player != null &&
+           roomId >= 0 &&
+           roomId < physicalRooms.Count) {
+
+            Room room = physicalRooms[roomId];
+
+            if(room.data.type == "Combat" && !room.CombatCleared) {
+                waveManager.BeginRoomWave(
+                    room, player.transform, level
+                );
+            }
+        }
+    }
 
     // -------------------------
     // Debugging
