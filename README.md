@@ -297,9 +297,9 @@
 
 ## Authors
 
-* **Fola Adesanya**:
+* **Fola Adesanya**: Combat and Gameplay, Card Upgrade System, Wave System, Particle VFX
   * Email: folaadesanya13@gmail.com
   * Phone number: 443-514-9221
   * LinkedIn: https://www.linkedin.com/in/fola-adesanya/
-* **Anthony Qi**: *[ Anthony's role / systems ]*
+* **Anthony Qi**: Level design, Procedural map generation, Mini map, Character Animations, Sound FX
   * GitHub: https://github.com/AnthonyQi
