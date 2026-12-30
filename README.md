@@ -1,4 +1,4 @@
-#  BUGS & GUNS 🔫
+#  BUGS & GUNS
 
 <div align="center">
 
@@ -14,7 +14,7 @@
 
 ---
 
-## 🎬 Gameplay Preview
+##  Gameplay Preview
 
 <div align="center">
  <img width="600" height="338" alt="BugsAnd Guns-Demo (1)" src="https://github.com/user-attachments/assets/c979c051-b0ea-4788-b0f3-9fd0ca0eb2ae" />
@@ -25,20 +25,20 @@
 
 <table>
   <tr>
-    <td align="center"><i>📸 [ Screenshot: combat ]</i></td>
-    <td align="center"><i>📸 [ Screenshot: card selection ]</i></td>
-    <td align="center"><i>📸 [ Screenshot: minimap exploration ]</i></td>
+    <td align="center"><img width="2877" height="1797" alt="Screenshot 2026-12-30 101245" src="https://github.com/user-attachments/assets/115e13ac-f921-4978-a261-4e567bc85ac2" />
+</td>
+    <td align="center"><img width="2877" height="1797" alt="Screenshot 2026-12-30 101107" src="https://github.com/user-attachments/assets/b66c6f83-86cd-45e2-95ad-31e750d521b7" />
+</td>
   </tr>
   <tr>
-    <td align="center"><b>Room Encounters</b></td>
+    <td align="center"><b>Combat</b></td>
     <td align="center"><b>Card Upgrades</b></td>
-    <td align="center"><b>Fog-of-War Minimap</b></td>
   </tr>
 </table>
 
 ---
 
-## 🧭 Engineering at a Glance
+## Engineering at a Glance
 
 | System | Technique | What it buys |
 | :--- | :--- | :--- |
@@ -51,7 +51,7 @@
 
 ---
 
-## 🧠 Design Philosophy
+##  Design Philosophy
 
 1. **Data first, GameObjects second.** The map exists as a pure graph before a single room is instantiated, so it can be validated, rejected and regenerated cheaply.
 2. **Content is data, behavior is code.** Designers tune cards, stats and room pools through assets and Inspector fields.
@@ -61,22 +61,12 @@
 
 ---
 
-## ⚙️ Gameplay Engineering & Architecture
+##  Gameplay Engineering & Architecture
 
-### 1. 🗺️ Graph-Based Procedural Map Generation
+### 1. Graph-Based Procedural Map Generation
 
 * **The Problem:** Placing rooms at random easily produces overlaps, unreachable areas, an exit next to the spawn, or a corridor that plays the same way every time.
 * **The Solution:** Generation is split into a **logical layer** (graph data) and a **physical layer** (Unity prefabs). The layout is solved and validated entirely in data, then built.
-
-```mermaid
-flowchart LR
-    A["Recursive backtracking<br/>lays a grid path"] --> B["Path becomes<br/>a room graph"]
-    B --> C["Optional loop edges<br/>validated with BFS"]
-    C --> D["Room prefabs<br/>instantiated"]
-    D --> E["Doors linked<br/>by direction"]
-    E --> F["NavMesh baked<br/>at runtime"]
-    F --> G["Minimap built from<br/>the same graph"]
-```
 
 **Guaranteed main path (recursive backtracking)**
 * A self-avoiding walk on a 2D grid places each room, trying the four directions from a random starting one.
@@ -117,8 +107,10 @@ flowchart LR
 
 <table>
   <tr>
-    <td align="center"><i>📸 [ Day 1 minimap ]</i></td>
-    <td align="center"><i>📸 [ Day 5 minimap with loops ]</i></td>
+    <td align="center"><img width="665" height="635" alt="Screenshot 2026-12-30 102350" src="https://github.com/user-attachments/assets/eafb4715-1470-4df5-b490-1e197a00688f" />
+</td>
+    <td align="center"><img width="692" height="780" alt="Screenshot 2026-12-30 102335" src="https://github.com/user-attachments/assets/4d6a4a61-43fd-416f-9a59-fbd11d83b39a" />
+</td>
   </tr>
   <tr>
     <td align="center"><b>Day 1</b></td>
@@ -128,31 +120,10 @@ flowchart LR
 
 ---
 
-### 2. 🃏 Modular, Data-Driven Card System
+### 2. Modular, Data-Driven Card System
 
 * **The Problem:** Hardcoding upgrades as `if (hasRapidFire)` checks scatters card logic across movement, shooting and UI code, and every new card makes it worse.
 * **The Solution:** A card is a **ScriptableObject asset** holding a list of **effect assets**. The manager applies effects without knowing what any of them do.
-
-```mermaid
-classDiagram
-    class CardPool
-    class CardDefinition
-    class CardEffect {
-        <<abstract>>
-        +Apply(CardContext)
-    }
-    class StatModifierEffect
-    class BurnOnHitEffect
-    class IOnHitEffect {
-        <<interface>>
-        +OnHit(HitContext)
-    }
-    CardPool o-- CardDefinition
-    CardDefinition o-- CardEffect
-    CardEffect <|-- StatModifierEffect
-    CardEffect <|-- BurnOnHitEffect
-    IOnHitEffect <|.. BurnOnHitEffect
-```
 
 **Strategy pattern and composition**
 * Each `CardEffect` implements its own `Apply`. There is no type-checking or `switch` over card names.
@@ -190,13 +161,9 @@ classDiagram
 | Hot Rod | Common | +10% move speed and fire rate | 3 |
 | Burn | Rare | 10 damage per second for 3 seconds | 1 |
 
-<div align="center">
-  <i>📸 [ GIF: choosing a card and seeing the upgrade in action ]</i>
-</div>
-
 ---
 
-### 3. ♻️ Enemy Object Pooling
+### 3. Enemy Object Pooling
 
 * **The Problem:** Calling `Instantiate` and `Destroy` for every enemy creates CPU cost on spawn and garbage for the collector to clean up, which shows up as hitches mid-fight.
 * **The Solution:** A **grow-on-demand pool**. An inactive enemy is reused if one exists, and a new one is created only when all are busy. Death deactivates the enemy instead of destroying it.
@@ -214,7 +181,7 @@ classDiagram
 
 ---
 
-### 4. 🎯 Efficient Spatial Queries & Validated Spawning
+### 4. Efficient Spatial Queries & Validated Spawning
 
 * **The Problem:** A random point on the floor might be inside furniture, on top of a table, cut off from the player, or right on top of them.
 * **The Solution:** Every candidate must pass a filter pipeline, ordered so that the most expensive test runs last.
@@ -240,21 +207,10 @@ classDiagram
 
 ---
 
-### 5. 🔁 Event-Driven Wave State Machine
+### 5. Event-Driven Wave State Machine
 
 * **The Problem:** Checking every frame whether all enemies are dead is wasteful and prone to double-triggering rewards.
 * **The Solution:** An explicit state machine advanced by events (`EnemySpawned`, `Died`, `CardPicked`). `WaveManager` has no `Update` loop.
-
-```mermaid
-stateDiagram-v2
-    [*] --> Starting
-    Starting --> Spawning: enter uncleared room
-    Spawning --> WaitingForEnemies: all spawned
-    WaitingForEnemies --> ChoosingCard: all defeated
-    ChoosingCard --> Intermission: card picked
-    Intermission --> Spawning: next room
-```
-
 * Living enemies are tracked in a `HashSet`, so the same enemy can't be counted twice.
 * Pending and living enemies are counted separately, so killing the first enemy before the second spawns doesn't end the wave early.
 * Doors lock during combat and cleared rooms stay cleared.
@@ -263,7 +219,7 @@ stateDiagram-v2
 
 ---
 
-### 6. 🔥 Extensible Combat Pipeline
+### 6. Extensible Combat Pipeline
 
 * **The Problem:** If the gun knows about every status effect, each new effect means editing shooting code.
 * **The Solution:** The gun loops over `IOnHitEffect` implementations and passes each a `HitContext`, a `readonly struct` passed by `in` reference to avoid copies.
@@ -275,20 +231,14 @@ stateDiagram-v2
 
 ---
 
-### 7. 🧩 Graph-Driven Minimap
+### 7. Graph-Driven Minimap
 
 * Built directly from the same `RoomData` graph as the level, so it **cannot drift out of sync** with the real layout.
 * **Fog of war:** visiting a room reveals its neighbors without exposing the whole map.
 * The current room stays centered, and colors mark current, unexplored, start and exit rooms.
 * It redraws only on room transitions.
 
-<div align="center">
-  <i>📸 [ GIF: minimap revealing rooms ]</i>
-</div>
-
----
-
-### 8. ✨ Game Feel & Robustness
+### 8. Game Feel & Robustness
 
 * **Device hot-swapping:** aiming switches between mouse and gamepad live, with a stick dead zone against drift.
 * **Frame-rate independent movement** with normalized input, so diagonals aren't faster.
@@ -300,7 +250,7 @@ stateDiagram-v2
 
 ---
 
-## 📈 Built to Scale
+## Built to Scale
 
 | To add... | You need to... | Code changes |
 | :--- | :--- | :-: |
@@ -312,7 +262,7 @@ stateDiagram-v2
 
 ---
 
-## 🛠️ Technical Stack
+## Technical Stack
 
 * **Engine:** Unity 6000.3 (Universal Render Pipeline)
 * **Language:** C#
@@ -322,7 +272,7 @@ stateDiagram-v2
 
 ---
 
-## 🔍 For Code Reviewers (Running Locally)
+## For Code Reviewers (Running Locally)
 
 1. **Clone the repository:**
 
@@ -341,11 +291,11 @@ stateDiagram-v2
 | `Assets/scripts/EnemySpawn.cs` | Object pool and spawn validation |
 | `Assets/scripts/Combat/`, `Assets/scripts/Stats/` | Hit effects, health and stat modifiers |
 
-📄 [Final Report](Assets/Documentation/Final_Report.pdf) · 🎨 [Asset Credits](Assets/Documentation/AssetCredits.pdf)
+[Asset Credits](Assets/Documentation/AssetCredits.pdf)
 
 ---
 
-## 👥 Authors
+## Authors
 
 * **Fola Adesanya**:
   * Email: folaadesanya13@gmail.com
